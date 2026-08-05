@@ -1,12 +1,14 @@
 (async function createFullyAutomatedWarehouseUI() {
-    // ⚠️ APNA GOOGLE SHEET WEB APP URL YAHAN PASTE KAREIN
-    const GOOGLE_SHEET_WEB_APP_URL = "https://script.google.com/a/macros/flipkart.com/s/AKfycbzONnP1zvycwza4PRiIV074gurSvGOjHksebCSlOC2WrFs7QAHbAZvCkf_nBOyd2UqCQA/exec";
+    // 1. Dynamic Web App URL Generator (Session/Local Storage ya Default Override)
+    const GOOGLE_SHEET_WEB_APP_URL = localStorage.getItem('CUSTOM_SHEET_WEB_APP_URL') || 
+      sessionStorage.getItem('CUSTOM_SHEET_WEB_APP_URL') || 
+      "https://script.google.com/a/macros/flipkart.com/s/AKfycbzONnP1zvycwza4PRiIV074gurSvGOjHksebCSlOC2WrFs7QAHbAZvCkf_nBOyd2UqCQA/exec";
 
-    // 1. Existing UI Cleanup
+    // 2. Existing UI Cleanup
     const existingUi = document.getElementById('flolite-box-extractor-ui');
     if (existingUi) existingUi.remove();
 
-    // 2. Dynamic Headers Generator
+    // 3. Dynamic Credentials & Headers Extractor
     function getDynamicHeaders() {
         const headers = {
             "accept": "*/*",
@@ -16,18 +18,49 @@
             "x-perf-test": "false"
         };
 
-        const csrfMatch = document.cookie.match(/(?:^|;\s*)csrf-token=([^;]*)/) || document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
-        if (csrfMatch) headers["csrf-token"] = decodeURIComponent(csrfMatch[1]);
+        // A. Dynamic CSRF / XSRF Token Extraction from Cookies
+        const csrfMatch = document.cookie.match(/(?:^|;\s*)(?:csrf-token|XSRF-TOKEN|csrf_token|x-csrf-token)=([^;]*)/i);
+        if (csrfMatch) {
+            headers["csrf-token"] = decodeURIComponent(csrfMatch[1]);
+        } else if (window.csrfToken || window.XSRF_TOKEN) {
+            headers["csrf-token"] = window.csrfToken || window.XSRF_TOKEN;
+        }
 
+        // B. Dynamic Facility ID Extraction
         const urlPath = window.location.pathname;
         const facilityMatch = urlPath.match(/\/flo-lite\/([^\/]+)/);
-        headers["x-facility-id"] = (facilityMatch && facilityMatch[1]) ? facilityMatch[1] : (localStorage.getItem('facility_id') || "gur_san_wh_nl_01nl");
-        headers["x-user-id"] = localStorage.getItem('user_id') || sessionStorage.getItem('user_id') || "ca.3119223";
+        let extractedFacility = (facilityMatch && facilityMatch[1]) ? facilityMatch[1] : null;
+
+        if (!extractedFacility) {
+            extractedFacility = localStorage.getItem('facility_id') || 
+                                localStorage.getItem('facilityId') || 
+                                sessionStorage.getItem('facility_id') || 
+                                sessionStorage.getItem('facilityId') || 
+                                (window.envConfig && window.envConfig.facilityId) || "";
+        }
+        headers["x-facility-id"] = extractedFacility;
+
+        // C. Dynamic User ID Extraction (No Hardcoded Fallbacks)
+        let extractedUserId = localStorage.getItem('user_id') || 
+                              localStorage.getItem('userId') || 
+                              sessionStorage.getItem('user_id') || 
+                              sessionStorage.getItem('userId');
+
+        if (!extractedUserId) {
+            const userCookieMatch = document.cookie.match(/(?:^|;\s*)(?:user_id|userId|user_name|username)=([^;]*)/i);
+            if (userCookieMatch) extractedUserId = decodeURIComponent(userCookieMatch[1]);
+        }
+
+        if (!extractedUserId && window.currentUser) {
+            extractedUserId = window.currentUser.id || window.currentUser.username || "";
+        }
+
+        headers["x-user-id"] = extractedUserId || "";
 
         return headers;
     }
 
-    // 3. UI Styles
+    // 4. UI Styles
     const styles = `
         #flolite-box-extractor-ui {
             position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
@@ -59,7 +92,7 @@
         .flb-image-wid { font-size: 12px; font-weight: 700; color: #0d47a1; background: #e3f2fd; border-radius: 6px; padding: 4px 8px; word-break: break-all; width: 90%; }
     `;
 
-    // 4. Create UI DOM
+    // 5. Create UI DOM
     const uiWrapper = document.createElement('div');
     uiWrapper.id = 'flolite-box-extractor-ui';
     uiWrapper.innerHTML = `
@@ -71,7 +104,7 @@
             <div class="flb-input-group">
                 <input type="text" id="flb-box-id-input" placeholder="Scan Tote / Box Barcode..." autofocus autocomplete="off">
             </div>
-           
+            
             <div id="flb-status-bar"></div>
 
             <div id="flb-results">
@@ -126,7 +159,7 @@
         statusBar.style.display = 'block';
     }
 
-    // 5. Automatic Scanner Handler
+    // 6. Automatic Scanner Handler
     async function processScan(boxId) {
         showStatus(`⚡ Fetching data for: ${boxId}...`, 'loading');
         inputField.value = '';
@@ -184,7 +217,7 @@
         document.getElementById('flb-storage-count').innerText = history.length;
     }
 
-    // 6. Updated Sync to Pass Total Qty
+    // 7. Dynamic Sync to Google Sheet
     async function syncToGoogleSheet(payload) {
         if (!GOOGLE_SHEET_WEB_APP_URL) return;
 
@@ -220,7 +253,7 @@
                 const card = document.createElement('div');
                 card.className = 'flb-image-card';
                 card.innerHTML = `
-                    <img src="${imgUrl}" class="flb-product-image" alt="${item.fsn}">
+                    <img src="${imgUrl}" class="flb-product-image" alt="${item.fsn || 'item'}">
                     <div style="display:flex; flex-direction:column; align-items:center; width:100%;">
                         <span class="flb-image-qty">Qty: ${item.quantity}</span>
                         <span class="flb-image-wid">WID: ${item.wid || 'N/A'}</span>
