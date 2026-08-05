@@ -1,6 +1,6 @@
 (async function createFullyAutomatedWarehouseUI() {
     // ⚠️ APNA GOOGLE SHEET WEB APP URL YAHAN PASTE KAREIN
-    const GOOGLE_SHEET_WEB_APP_URL = "https://script.google.com/a/macros/flipkart.com/s/AKfycbxwyXxMeBLmRLiiBBzqnJ5gjy1QM5wsyKWhatvFGOMuYig8NzUyh8JQLD3SVP-oPWmkvg/exec";
+    const GOOGLE_SHEET_WEB_APP_URL = "https://script.google.com/a/macros/flipkart.com/s/AKfycbzONnP1zvycwza4PRiIV074gurSvGOjHksebCSlOC2WrFs7QAHbAZvCkf_nBOyd2UqCQA/exec";
 
     // 1. Existing UI Cleanup
     const existingUi = document.getElementById('flolite-box-extractor-ui');
